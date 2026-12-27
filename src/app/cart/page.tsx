@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { Check, Lock, Minus, Plus } from 'lucide-react'
+import { Check, Minus, Plus } from 'lucide-react'
 import { useCart } from '@/hooks/useCart'
 import { formatPrice, FREE_SHIPPING_THRESHOLD, MAX_QTY_PER_ITEM, round2 } from '@/lib/shop'
-import { Guarantees, PaymentPills } from '@/components/checkout/Trust'
+
 
 const COLLECTIONS = [
   { label: 'Decoração', href: '/shop/?category=decorative-elements' },
@@ -139,13 +139,13 @@ export default function CartPage() {
               </div>
             </dl>
             <Link href="/checkout/" className="mt-6 flex h-14 items-center justify-center gap-2 rounded-full bg-redvelvet-500 text-[15px] font-medium text-white transition-colors hover:bg-[#a3172f]">
-              <Lock size={16} /> Finalizar compra
+              Continuar
             </Link>
-            <PaymentPills className="mt-3.5 justify-center" />
+            
             <div className="mt-4 text-center">
               <Link href="/shop/" className="rv-link text-sm text-[#1c1012]/80">Continuar a comprar</Link>
             </div>
-            <Guarantees />
+            
           </div>
         </aside>
       </div>
@@ -158,7 +158,7 @@ export default function CartPage() {
             <p className="text-[17px] font-medium tabular-nums text-[#1c1012]">{formatPrice(cart.total)}</p>
           </div>
           <Link href="/checkout/" className="flex h-12 items-center rounded-full bg-redvelvet-500 px-6 text-[15px] font-medium text-white">
-            Finalizar compra
+            Continuar
           </Link>
         </div>
       </div>
