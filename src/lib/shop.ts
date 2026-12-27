@@ -15,7 +15,7 @@ export const SHIPPING_COUNTRIES = {
 export type ShippingCountry = keyof typeof SHIPPING_COUNTRIES
 
 export function isShippingCountry(v: unknown): v is ShippingCountry {
-  return typeof v === 'string' && v in SHIPPING_COUNTRIES
+  return typeof v === 'string' && Object.prototype.hasOwnProperty.call(SHIPPING_COUNTRIES, v)
 }
 
 export function calculateShipping(subtotal: number, country: ShippingCountry = 'PT'): number {

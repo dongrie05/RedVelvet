@@ -1,3 +1,4 @@
+import { checkoutAvailable } from '@/lib/checkoutAvailability'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowRight } from 'lucide-react'
@@ -64,7 +65,7 @@ export default async function Home() {
             </h1>
             <p className="rv-rise mt-5 max-w-[30rem] text-[15.5px] lg:mt-7 leading-relaxed text-[#f7efe9]/72 lg:text-[17px]" style={{ animationDelay: '.5s' }}>
               Decoração, velas aromáticas e roupa escolhidas a dedo na nossa loja de Lisboa.
-              Pague com MB WAY e receba em casa em {BUSINESS.shippingDays}.
+              {checkoutAvailable() ? 'Pague com MB WAY e receba em casa em ' + BUSINESS.shippingDays + '.' : 'Escolha as suas peças e confirme a disponibilidade por WhatsApp.'}
             </p>
             <div className="rv-rise mt-7 flex flex-col gap-5 lg:mt-9 sm:flex-row sm:items-center sm:gap-8" style={{ animationDelay: '.62s' }}>
               <Link
@@ -83,12 +84,12 @@ export default async function Home() {
           </div>
 
           <p className="rv-rise mt-7 text-[12px] text-[#f7efe9]/55 sm:hidden" style={{ animationDelay: '.8s' }}>
-            Envio grátis desde {FREE_SHIPPING_THRESHOLD} € · MB WAY · 14 dias para devolver
+            Envio grátis desde {FREE_SHIPPING_THRESHOLD} € · {checkoutAvailable() ? 'MB WAY' : 'Reservas por WhatsApp'} · 14 dias para devolver
           </p>
           <ul className="rv-rise mt-8 hidden flex-col gap-1.5 text-[12.5px] text-[#f7efe9]/55 sm:flex lg:absolute lg:bottom-9 lg:mt-0 lg:flex-row lg:items-center lg:gap-0" style={{ animationDelay: '.8s' }}>
             <li>Envio grátis desde {FREE_SHIPPING_THRESHOLD} €</li>
             <li aria-hidden className="mx-[18px] hidden h-3.5 w-px bg-[#f7efe9]/15 lg:block" />
-            <li>MB WAY, Multibanco e cartão</li>
+            <li>{checkoutAvailable() ? 'MB WAY, Multibanco e cartão' : 'Atendimento por WhatsApp'}</li>
             <li aria-hidden className="mx-[18px] hidden h-3.5 w-px bg-[#f7efe9]/15 lg:block" />
             <li>14 dias para devolver</li>
           </ul>

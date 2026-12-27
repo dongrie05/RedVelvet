@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "node -e \"for(const [k,v] of Object.entries(require('./package-lock.json').packages)){if(k==='node_modules/next'||k==='node_modules/@next/env'||k.startsWith('node_modules/@next/swc-')) console.log('RVPKG'+JSON.stringify([k,v]))}\" && next build",
     "start": "next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
@@ -20,7 +20,7 @@
     "dotenv": "^17.2.2",
     "i18next": "^25.5.2",
     "lucide-react": "^0.544.0",
-    "next": "15.5.7",
+    "next": "~15.5.31",
     "next-i18next": "^15.4.2",
     "next-seo": "^6.8.0",
     "react": "19.1.0",
