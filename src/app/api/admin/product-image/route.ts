@@ -24,3 +24,14 @@ export async function POST(request: NextRequest) {
   if (error) return NextResponse.json({ error: 'Não foi possível carregar a fotografia.' }, { status: 500 })
   return NextResponse.json({ url: bucket.getPublicUrl(path).data.publicUrl })
 }
+
+export async function GET(request: NextRequest) {
+  const access = await authorizeAdmin(request)
+  if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status })
+  const bucket = access.db.storage.from('products')
+  const { data, error } = await bucket.list('', { limit: 1000, sortBy: { column: 'name', order: 'asc' } })
+  if (error) return NextResponse.json({ error: 'Não foi possível abrir as fotografias.' }, { status: 503 })
+  const photos = data.filter(file => file.id && /\.(webp|jpe?g|png)$/i.test(file.name))
+    .map(file => ({ name: file.name, url: bucket.getPublicUrl(file.name).data.publicUrl }))
+  return NextResponse.json({ photos }, { headers: { 'Cache-Control': 'private, no-store' } })
+}

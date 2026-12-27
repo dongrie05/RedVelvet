@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import { BUSINESS } from '@/lib/business'
+import { formatPrice } from '@/lib/shop'
 import { X } from 'lucide-react'
 import ProductCard from '@/components/product/ProductCard'
 import { Product } from '@/lib/supabase'
@@ -136,7 +139,14 @@ export default function ShopClient({ products }: { products: Product[] }) {
       <div className="container-luxury pb-[120px] pt-8">
         {visible.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-5 md:gap-y-10 xl:grid-cols-4">
-            {visible.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 4} />)}
+            {visible.map((p, i) => p.imagem_url ? <ProductCard key={p.id} product={p} priority={i < 4} /> : (
+              <article key={p.id} className="flex flex-col border-t border-[#1c1012]/15 py-4">
+                <p className="text-xs text-[#6b5a5c]">Ref. {p.codigo}</p>
+                <Link href={'/product/' + p.id + '/'} className="my-2 font-medium hover:underline">{p.nome}</Link>
+                <p className="mb-4 text-sm">{formatPrice(p.preco)}</p>
+                {p.stock > 0 ? <a target="_blank" rel="noopener noreferrer" className="mt-auto text-sm text-[#77243f] underline underline-offset-4" href={'https://wa.me/' + BUSINESS.whatsapp + '?text=' + encodeURIComponent('Olá! Podem enviar uma fotografia e confirmar o preço e a disponibilidade de ' + p.nome + ' (ref. ' + p.codigo + ')?')}>Pedir foto e disponibilidade</a> : <span className="mt-auto text-sm">Esgotado</span>}
+              </article>
+            ))}
           </div>
         ) : (
           <div className="py-24 text-center">

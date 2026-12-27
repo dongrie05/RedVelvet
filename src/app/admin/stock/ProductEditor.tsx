@@ -20,6 +20,20 @@ export default function ProductEditor({ product, onClose, onSaved }: { product: 
     if (!session) throw new Error('Sessão expirada. Entre novamente.')
     return session.access_token
   }
+  const [library, setLibrary] = useState<{name: string; url: string}[] | null>(null)
+  const [search, setSearch] = useState('')
+  async function showPhotos() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch('/api/admin/product-image/', { headers: { Authorization: 'Bearer ' + await token() }, cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error)
+      setLibrary(data.photos)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erro ao abrir as fotografias.')
+    } finally { setBusy(false) }
+  }
   async function upload(file: File) {
     if (images.length >= 3) return
     setBusy(true); setError('')
@@ -54,6 +68,19 @@ export default function ProductEditor({ product, onClose, onSaved }: { product: 
     <label className="block text-sm font-medium">Tamanhos disponíveis <span className="font-normal text-gray-500">(opcional, separados por vírgulas)</span><input value={tamanhos} onChange={e => setTamanhos(e.target.value)} placeholder="Ex.: S, M, L" className="mt-1 w-full rounded border p-2" /></label>
     <p className="text-sm text-gray-600">O preço será atualizado pelo relatório do ZSBMS quando voltar a importar este produto.</p>
     <div><h3 className="font-semibold">Fotografias ({images.length}/3)</h3><p className="text-sm text-gray-600">A primeira é a imagem principal. JPEG, PNG ou WebP, até 3 MB cada.</p><div className="mt-3 flex flex-wrap gap-3">{images.map((url, index) => <div key={url} className="w-32 rounded border p-2"><Image src={url} alt={`Fotografia ${index + 1}`} width={112} height={112} unoptimized className="h-28 w-full object-cover" /><p className="mt-1 text-xs">{index === 0 ? 'Principal' : `Fotografia ${index + 1}`}</p><div className="mt-1 flex gap-2">{index > 0 && <button type="button" disabled={busy} onClick={() => setImages(current => [url, ...current.filter(v => v !== url)])} className="text-xs underline">Tornar principal</button>}<button type="button" disabled={busy} onClick={() => setImages(current => current.filter(v => v !== url))} className="text-xs underline">Retirar</button></div></div>)}</div>
+    {images.length < 3 && <div className="mt-3">
+      <button type="button" disabled={busy} className="rounded border px-4 py-2 text-sm" onClick={() => library ? setLibrary(null) : void showPhotos()}>{library ? 'Fechar fotografias' : 'Escolher fotografias guardadas'}</button>
+      {library && <>
+        <input aria-label="Pesquisar fotografias" placeholder="Pesquisar pelo nome da fotografia" value={search} onChange={e => setSearch(e.target.value)} className="my-3 w-full rounded border p-2" />
+        <div className="grid max-h-80 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4">
+          {library.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase())).map(p => (
+            <button type="button" key={p.url} disabled={busy || images.includes(p.url)} className="break-words rounded border p-1 text-xs disabled:opacity-40" onClick={() => setImages(prev => prev.length < 3 && !prev.includes(p.url) ? [...prev,p.url] : prev)}>
+              <Image src={p.url} alt="" width={128} height={128} unoptimized className="mb-1 h-32 w-full object-contain" />{p.name}
+            </button>
+          ))}
+        </div>
+      </>}
+    </div>}
     {images.length < 3 && <label className="mt-3 inline-block cursor-pointer rounded border px-4 py-2 text-sm">{busy ? 'A carregar…' : 'Adicionar fotografia'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file) }} /></label>}</div>
     <div className="flex flex-wrap gap-3"><button type="submit" disabled={busy} className="rounded bg-redvelvet-700 px-5 py-2 text-white disabled:opacity-40">{busy ? 'Aguarde…' : 'Guardar alterações'}</button><button type="button" onClick={onClose} disabled={busy} className="rounded border px-5 py-2">Cancelar</button></div>
   </form></div>

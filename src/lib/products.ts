@@ -32,7 +32,7 @@ export async function getProduct(id: string): Promise<Product | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
   const sb = client()
   if (!sb) return null
-  const { data } = await sb.from('products').select(COLUMNS).eq('id', id).maybeSingle()
+  const { data } = await sb.from('products').select(COLUMNS).gt('preco', 0).eq('id', id).maybeSingle()
   if (!data) return null
   const p = normalizeProduct(data)
   return isCategoryExcluded(normalizeCategoryForFilter(p.categoria)) ? null : p
@@ -41,7 +41,7 @@ export async function getProduct(id: string): Promise<Product | null> {
 export async function getAllProducts(): Promise<Product[]> {
   const sb = client()
   if (!sb) return []
-  const { data } = await sb.from('products').select(COLUMNS).order('nome')
+  const { data } = await sb.from('products').select(COLUMNS).gt('preco', 0).order('nome')
   return (data || [])
     .map(normalizeProduct)
     .filter((p) => !isCategoryExcluded(normalizeCategoryForFilter(p.categoria)))

@@ -1,3 +1,4 @@
+import { checkoutAvailable } from '@/lib/checkoutAvailability'
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin'
@@ -22,6 +23,7 @@ function bad(message: string, status = 400) {
 }
 
 export async function POST(req: Request) {
+  if (!checkoutAvailable()) return bad('Pagamento online indisponível. Pode contactar a loja pelo WhatsApp.', 503)
   let body: { items?: unknown; customer?: Record<string, unknown> }
   try { body = await req.json() } catch { return bad('Pedido inválido') }
 
