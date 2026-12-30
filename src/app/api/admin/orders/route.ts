@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const access = await authorizeAdmin(request)
   if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status })
   const { data, error, count } = await access.db.from('orders')
-    .select('id,numero_pedido,status,stock_reserved,stock_reservation_version,payment_attempt_started,mollie_payment_id,created_at,total,email_cliente,nome_cliente,telefone_cliente,endereco_envio,lista_produtos', { count: 'exact' })
+    .select('id,numero_pedido,status,stock_reserved,stock_reservation_version,payment_attempt_started,mollie_payment_id,created_at,total,custo_envio,email_cliente,nome_cliente,telefone_cliente,endereco_envio,lista_produtos', { count: 'exact' })
     .in('status', ['pending', 'payment_setup_error', 'paid_stock_issue', 'paid'])
     .order('created_at', { ascending: false }).limit(100)
   if (error) return NextResponse.json({ error: 'Não foi possível obter os pagamentos pendentes.' }, { status: 500 })
