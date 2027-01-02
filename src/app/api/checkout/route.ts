@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   // ---- Preços e stock vêm SEMPRE da base de dados ----
   const ids = [...new Set(items.map((i) => i.produto_id))]
   const { data: products, error } = await supabase
-    .from('products').select('id, nome, codigo, preco, stock, tamanhos, iva').in('id', ids)
+    .from('products').select('id, nome, codigo, preco, stock, tamanhos, iva').eq('publicado', true).in('id', ids)
   if (error) { console.error(error); return bad('Erro ao validar produtos.', 500) }
   const byId = new Map((products || []).map((p) => [String(p.id), p]))
 

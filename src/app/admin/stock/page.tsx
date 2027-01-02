@@ -1,6 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Image from 'next/image'
+import { formatPrice } from '@/lib/shop'
+import { isCategoryExcluded } from '@/lib/categoryFilterConfig'
+import { normalizeCategoryForFilter as norm } from '@/lib/categoryUtils'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import ImportPanel from './ImportPanel'
@@ -37,10 +41,33 @@ export default function StockPage() {
     setLoading(false)
   }, [])
   useEffect(() => { void load() }, [load])
-  const filtered = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase('pt-PT')
-    return products.filter(p => [p.nome, p.codigo, p.referencia].some(value => (value || '').toLocaleLowerCase('pt-PT').includes(term)))
-  }, [products, query])
+  const [section,tab] = useState('Catálogo')
+  const [filter,choose] = useState('Todos')
+  const [family,select] = useState('')
+  const [limit,more] = useState(24)
+  const [creating,create] = useState(false)
+  const visible = (p:Product) => p.publicado && p.preco>0 && !isCategoryExcluded(norm(p.categoria))
+  const filters:Record<string,(p:Product)=>boolean> = {
+    Todos:()=>true, Publicados:visible, Rascunhos:p=>!p.publicado, Destaques:p=>p.destaque,
+    'Sem foto':p=>!p.imagem_url, 'Sem descrição':p=>!p.descricao?.trim(), Esgotados:p=>!p.stock, 'Sem preço':p=>!Number(p.preco)
+  }
+  const categories=useMemo(()=>Array.from(new Set(products.map(p=>norm(p.categoria)))).sort(),[products])
+  const filtered=products.filter(p=>filters[filter](p) && (!family||norm(p.categoria)===family) && norm([p.nome,p.codigo,p.referencia].join(' ')).includes(norm(query)))
+    .sort((a,b)=>Number(!a.stock)-Number(!b.stock)||a.ordem-b.ordem||a.nome.localeCompare(b.nome,'pt'))
+  async function draft(e:React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form=new FormData(e.currentTarget)
+    setBusy('create');setMessage('')
+    try {
+      const {data:{session}}=await supabase.auth.getSession()
+      if(!session) throw new Error('Volte a iniciar sessão.')
+      const response=await fetch('/api/admin/product/',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({nome:form.get('nome'),codigo:String(form.get('codigo')).trim()||'RV-'+crypto.randomUUID().slice(0,12)})})
+      const result=await response.json()
+      if(!response.ok) throw new Error(result.error)
+      setProducts(prev=>[result.data,...prev]);create(false);choose('Rascunhos');select('');setQuery(result.data.codigo);setEditing(result.data)
+    } catch(e){setMessage(e instanceof Error?e.message:'Erro ao criar produto.')}
+    finally{setBusy(null)}
+  }
   async function login(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setLoading(true); setMessage('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -55,21 +82,53 @@ export default function StockPage() {
       const response = await fetch('/api/admin/stock', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ id: product.id, stock, previousStock: product.stock }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
-      setProducts(current => current.map(p => p.id === product.id ? { ...p, stock: result.data.stock, updated_at: result.data.updated_at } : p))
+      setProducts(current => current.map(p => p.id === product.id ? result.data : p))
       setMessage(`Stock de ${product.nome} atualizado para ${stock}.`)
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Erro ao atualizar stock.') }
     setBusy(null)
   }
   return <main className="min-h-screen bg-cream-50 px-4 py-10"><div className="mx-auto max-w-5xl">
     <Link href="/" className="text-sm text-redvelvet-600">← Voltar à loja</Link>
-    <h1 className="mt-4 text-3xl font-bold text-redvelvet-900">Gestão de stock</h1>
-    <p className="mt-2 text-redvelvet-700">Registe aqui as vendas da loja física para atualizar a disponibilidade no site.</p>
+    <h1 className="mt-4 font-serif text-4xl text-redvelvet-900">Gestão da loja</h1>
+    <p className="mt-2 text-redvelvet-700">RedVelvet · Lisboa</p>
     {message && <p role="status" className="mt-4 rounded bg-white p-4 text-redvelvet-800">{message}</p>}
     {!signedIn && !loading && <form onSubmit={login} className="mt-8 max-w-md space-y-4 rounded-lg bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Entrar</h2><label className="block">Email<input className="mt-1 w-full rounded border p-2" type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="block">Palavra-passe<input className="mt-1 w-full rounded border p-2" type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button className="rounded bg-redvelvet-700 px-4 py-2 text-white">Entrar</button></form>}
     {loading && <p className="mt-6">A carregar…</p>}
     {signedIn && !hasAccess && !loading && <button onClick={async () => { await supabase.auth.signOut(); setSignedIn(false); setProducts([]); setMessage('') }} className="mt-4 rounded border bg-white px-4 py-2">Sair</button>}
-    {signedIn && hasAccess && <><OrdersPanel onChange={() => { void load() }} /><ImportPanel existingProducts={products} onDone={() => { void load() }} /><div className="mt-6 flex flex-wrap gap-3"><input aria-label="Pesquisar produtos" placeholder="Pesquisar por nome, código ou referência" value={query} onChange={e => setQuery(e.target.value)} className="min-w-0 flex-1 rounded border bg-white p-3" /><button onClick={() => void load()} className="rounded border bg-white px-4">Atualizar lista</button><button onClick={async () => { await supabase.auth.signOut(); setSignedIn(false); setHasAccess(false); setProducts([]); setMessage('') }} className="rounded border bg-white px-4">Sair</button></div>
-    <p className="my-4 text-sm text-redvelvet-700">{filtered.length} produtos · O stock do ZSBMS não é atualizado automaticamente.</p>
-    <div className="space-y-3">{filtered.map(product => <div key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-4 shadow-sm"><div><p className="font-semibold">{product.nome}</p><p className="text-sm text-gray-600">Código {product.codigo} · {product.referencia}{!product.imagem_url && ' · Sem fotografia'}{!(product.preco > 0) && ' · Sem preço (oculto)'}</p><p className="mt-1 text-sm">{product.stock > 0 ? `${product.stock} em stock` : 'Esgotado'}</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setEditing(product)} className="rounded border px-4 py-2">Editar produto</button><button disabled={busy !== null || product.stock <= 0} onClick={() => void update(product, product.stock - 1)} className="rounded bg-redvelvet-700 px-4 py-2 text-white disabled:opacity-40">Vendi 1</button><button disabled={busy !== null} onClick={() => void update(product, product.stock + 1)} className="rounded border px-4 py-2 disabled:opacity-40">Repor 1</button><button disabled={busy !== null || product.stock <= 0} onClick={() => void update(product, 0)} className="rounded border px-4 py-2 disabled:opacity-40">Esgotar</button></div></div>)}</div>{editing && <ProductEditor product={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load() }} />}</>}
+    {signedIn && hasAccess && <>
+      <nav className="my-6 flex flex-wrap gap-2 border-b border-stone-200 pb-4">
+        {['Catálogo','Encomendas','Importar stock'].map(t=><button key={t} aria-pressed={section===t} onClick={()=>tab(t)} className={'rounded-full px-4 py-2 text-sm '+(section===t?'bg-[#681932] text-white':'bg-white')}>{t}</button>)}
+        <button className="ml-auto px-2 text-sm underline" onClick={async()=>{await supabase.auth.signOut();setSignedIn(false);setHasAccess(false);setProducts([])}}>Sair</button>
+      </nav>
+      {section==='Encomendas' ? <OrdersPanel onChange={()=>void load()}/> : section==='Importar stock' ? <ImportPanel existingProducts={products} onDone={()=>void load()}/> : <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{['Publicados','Rascunhos','Sem foto','Esgotados'].map(k=><button key={k} onClick={()=>{choose(k);setQuery('');select('');more(24)}} className={'rounded-2xl border bg-white p-4 text-left '+(filter===k?'border-[#681932]':'border-transparent')}><span className="text-sm text-stone-600">{k}</span><strong className="mt-1 block font-serif text-3xl font-normal">{products.filter(filters[k]).length}</strong></button>)}</div>
+      <div className="my-6 flex flex-wrap items-center justify-between gap-3"><h2 className="font-serif text-2xl">Produtos · {filtered.length}</h2>
+      <button onClick={()=>create(!creating)} className="rounded-full bg-[#681932] px-5 py-3 text-sm text-white">{creating?'Cancelar':'+ Novo produto'}</button></div>
+      {creating && <form onSubmit={draft} className="mb-5 grid gap-3 rounded-2xl bg-white p-5 text-sm sm:grid-cols-2">
+        <label>Nome do produto<input autoFocus required maxLength={255} name="nome" className="mt-1 w-full rounded-lg border p-3"/></label>
+        <label>Código ZSBMS (opcional)<input name="codigo" maxLength={50} placeholder="Gerar automaticamente" className="mt-1 w-full rounded-lg border p-3"/></label>
+        <p>Se o artigo já existe na loja física, use o mesmo código para sincronizar o preço e o stock na próxima importação.</p>
+        <button disabled={busy!==null} className="rounded-lg bg-[#681932] p-3 text-white">Criar rascunho e editar</button>
+      </form>}
+      <div className="flex flex-wrap gap-2 text-sm">
+        <input aria-label="Pesquisar produtos" value={query} onChange={e=>{setQuery(e.target.value);more(24)}} placeholder="Pesquisar nome, código ou referência" className="min-w-0 flex-auto rounded-xl border p-3"/>
+        <select aria-label="Categoria" value={family} onChange={e=>{select(e.target.value);more(24)}} className="rounded-xl border bg-white px-3 py-2"><option value="">Todas as categorias</option>{categories.map(v=><option key={v}>{v}</option>)}</select>
+        <button onClick={()=>void load()} className="rounded-xl border bg-white p-3">Atualizar</button>
+      </div>
+      <div className="my-4 flex flex-wrap gap-2">{Object.keys(filters).map(k=><button key={k} aria-pressed={filter===k} onClick={()=>{choose(k);more(24)}} className={'rounded-full border px-3 py-2 text-xs '+(filter===k?'bg-stone-900 text-white':'bg-white')}>{k}</button>)}</div>
+      {!filtered.length && <button className="my-8 underline" onClick={()=>{choose('Todos');select('');setQuery('')}}>Sem resultados · Limpar filtros</button>}
+      <ul className="divide-y divide-stone-100 rounded-2xl bg-white">
+      {filtered.slice(0,limit).map(p=><li key={p.id} className="flex flex-wrap items-center gap-3 p-4">
+        <button className="flex min-w-0 basis-full items-center gap-4 text-left md:flex-1" onClick={()=>setEditing(p)}>
+        {p.imagem_url?<Image src={p.imagem_url} alt="" width={64} height={80} unoptimized className="h-20 w-16 shrink-0 rounded-lg object-cover"/>:<span className="grid h-20 w-16 shrink-0 place-items-center rounded-lg bg-[#f7efe9] text-xs text-[#681932]">+ Foto</span>}
+        <span className="min-w-0 break-words"><span className="text-xs text-stone-500">{p.codigo} · {p.categoria}{p.destaque?' · ★ Destaque':''}</span><strong className="block font-medium">{p.nome}</strong>
+        <span className="text-sm">{formatPrice(Number(p.preco))} · {visible(p)?'Publicado':p.publicado?'Oculto':'Rascunho'}{p.ordem<9999?' · Nº '+p.ordem:''}</span></span></button>
+        <div className="flex items-center rounded-full border text-sm"><button disabled={busy!==null || !p.stock} className="p-3 disabled:opacity-30" onClick={()=>void update(p,p.stock-1)}>− Vendi 1</button><strong className="px-2">{p.stock}</strong><button disabled={busy!==null} className="p-3" onClick={()=>void update(p,p.stock+1)}>+ Repor</button></div>
+        <button disabled={busy!==null||!p.stock} className="px-2 py-2 text-xs disabled:opacity-40" onClick={()=>{if(window.confirm("Marcar como esgotado: "+p.nome+"?")) void update(p,0)}}>Esgotar</button><button onClick={()=>setEditing(p)} className="ml-auto rounded-full bg-[#f7efe9] px-4 py-3 text-sm text-[#681932]">Editar</button>
+      </li>)}</ul>
+      {filtered.length>limit && <button className="my-5 w-full rounded-xl border bg-white p-3" onClick={()=>more(limit+24)}>Ver mais produtos</button>}
+      {editing && <ProductEditor product={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);choose('Todos');select('');setQuery(editing.codigo);void load()}}/>}
+      </>}
+    </>}
   </div></main>
 }

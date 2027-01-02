@@ -1,0 +1,2 @@
+alter table public.products add column publicado boolean not null default true, add column destaque boolean not null default false, add column ordem integer not null default 9999 check (ordem between 1 and 9999);
+create policy "Only published products in storefront" on public.products as restrictive for select to anon, authenticated using (publicado);

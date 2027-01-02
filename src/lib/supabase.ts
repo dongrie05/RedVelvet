@@ -25,6 +25,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 
 // Database types
 export interface Product {
+  ordem?: number
+  destaque?: boolean
   id: string
   codigo: string
   referencia: string

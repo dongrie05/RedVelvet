@@ -17,7 +17,7 @@ const CATEGORIES = [
   { value: 'roupa', label: 'Roupa' },
 ] as const
 
-type Sort = 'novidades' | 'preco_asc' | 'preco_desc' | 'nome_asc'
+type Sort = 'loja' | 'novidades' | 'preco_asc' | 'preco_desc' | 'nome_asc'
 
 const normalize = (s: string | undefined | null) =>
   (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -36,7 +36,7 @@ export default function ShopClient({ products }: { products: Product[] }) {
   const category = params.get('category')
   const query = params.get('q') || ''
   const [inStock, setInStock] = useState(false)
-  const [sort, setSort] = useState<Sort>('novidades')
+  const [sort, setSort] = useState<Sort>('loja')
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params.toString())
@@ -67,6 +67,7 @@ export default function ShopClient({ products }: { products: Product[] }) {
       // Esgotados sempre no fim
       if ((a.stock > 0) !== (b.stock > 0)) return a.stock > 0 ? -1 : 1
       switch (sort) {
+        case 'loja': return (a.ordem ?? 9999) - (b.ordem ?? 9999) || (b.created_at || '').localeCompare(a.created_at || '')
         case 'preco_asc': return a.preco - b.preco
         case 'preco_desc': return b.preco - a.preco
         case 'nome_asc': return a.nome.localeCompare(b.nome, 'pt')
@@ -126,7 +127,7 @@ export default function ShopClient({ products }: { products: Product[] }) {
               onChange={(e) => setSort(e.target.value as Sort)}
               className="h-[38px] max-w-[150px] rounded-full border border-[#1c1012]/15 bg-transparent py-0 pl-4 pr-9 sm:max-w-none text-sm text-[#1c1012]/80 focus:border-[#1c1012]/40 focus:ring-0"
             >
-              <option value="novidades">Novidades</option>
+              <option value="loja">Seleção da loja</option><option value="novidades">Novidades</option>
               <option value="preco_asc">Preço: mais baixo</option>
               <option value="preco_desc">Preço: mais alto</option>
               <option value="nome_asc">Nome A–Z</option>

@@ -14,15 +14,10 @@ import type { Product } from '@/lib/supabase'
 
 export const revalidate = 300
 
-const FEATURED_CODIGOS = ['AMY-GA037', '34SI22362', 'TLGASP']
-
-
 function pickFeatured(products: Product[]): Product[] {
-  const byCode = FEATURED_CODIGOS.map((c) => products.find((p) => p.codigo === c)).filter(Boolean) as Product[]
-  const rest = products.filter((p) => !byCode.includes(p) && p.stock > 0 && p.imagem_url)
-  return [...byCode, ...rest].slice(0, 3)
+  return products.filter(p => p.destaque && p.stock > 0 && p.imagem_url)
+    .sort((a,b) => (a.ordem ?? 9999) - (b.ordem ?? 9999) || a.nome.localeCompare(b.nome,'pt')).slice(0,3)
 }
-
 
 export default async function Home() {
   const products = await getAllProducts().catch(() => [] as Product[])
