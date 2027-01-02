@@ -6,6 +6,8 @@ import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { ShoppingCart, User, Menu, X, Search } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import { checkAdmin } from '@/lib/checkAdmin'
+import { supabase } from '@/lib/supabase'
 import { useCart } from '@/hooks/useCart'
 
 export default function Header() {
@@ -27,6 +29,29 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
   // Na homepage, o header funde-se com o hero cor de veludo até se fazer scroll
+  const [manager, setManager] = useState('')
+  const uid = user?.id
+  useEffect(() => {
+    let active = true
+    if (!uid) { setManager(''); return }
+    void supabase.auth.getSession().then(async ({data:{session}}) => {
+      if (!session || session.user.id !== uid) return
+      const allowed = await checkAdmin(session.access_token)
+      if (!active) return
+      setManager(allowed ? uid : '')
+      if (!allowed) return
+      const current = new URL(window.location.href)
+      const confirmed = current.pathname.replace(/\\/$/, '') === '/auth/login' && current.searchParams.get('confirmed') === '1'
+      const key = 'rv-welcome-' + uid
+      let firstVisit = false
+      try {
+        firstVisit = !sessionStorage.getItem(key)
+        sessionStorage.setItem(key, '1')
+      } catch {}
+      if (confirmed || (firstVisit && current.pathname === '/' && !current.search && !current.hash)) router.replace('/admin/stock/')
+    })
+    return () => { active = false }
+  }, [uid, router])
   const tone = pathname === '/' && atTop && !isMenuOpen && !isSearchOpen ? 'dark' : 'light'
 
   useEffect(() => {
@@ -187,6 +212,11 @@ export default function Header() {
           </div>
         )}
       </div>
+      {uid && manager === uid && !pathname.startsWith('/admin') && (
+      <Link href="/admin/stock/" className="block bg-[#681932] px-4 py-2.5 text-center text-sm font-medium !text-white">
+        Gerir loja · Produtos e encomendas →
+      </Link>
+    )}
     </header>
   )
 }
