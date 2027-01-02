@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CheckCircle2, Loader2 } from 'lucide-react'
+import { checkAdmin } from '@/lib/checkAdmin'
 import { useAuth } from '@/hooks/useAuth'
 import AuthShell, { authBtn } from '@/components/auth/AuthShell'
 import PasswordInput from '@/components/auth/PasswordInput'
@@ -32,7 +33,8 @@ function LoginForm() {
     try {
       const { data, error } = await signIn(email.trim(), password)
       if (error) setError(authErrorPt(error.message))
-      else if (data.user) { router.push(next); return }
+      else if (data.user) { const admin = next === '/account/' && await checkAdmin(data.session?.access_token)
+        router.replace(admin ? '/admin/stock/' : next); return }
     } catch (err) {
       setError(authErrorPt(err instanceof Error ? err.message : ''))
     }

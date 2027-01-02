@@ -31,7 +31,7 @@ export default function StockPage() {
     setSignedIn(!!session)
     if (!session) { setProducts([]); setHasAccess(false); setLoading(false); return }
     try {
-      const response = await fetch('/api/admin/stock', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
+      const response = await fetch('/api/admin/stock/', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
       setProducts(result.data)
@@ -40,7 +40,19 @@ export default function StockPage() {
     } catch (error) { setHasAccess(false); setMessage(error instanceof Error ? error.message : 'Erro ao carregar produtos.') }
     setLoading(false)
   }, [])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) {
+        clearTimeout(timer)
+        setSignedIn(false); setProducts([]); setEditing(null); setHasAccess(false); setLoading(false)
+      } else if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+        clearTimeout(timer)
+        timer = setTimeout(() => void load(), 0)
+      }
+    })
+    return () => { clearTimeout(timer); subscription.unsubscribe() }
+  }, [load])
   const [section,tab] = useState('Catálogo')
   const [filter,choose] = useState('Todos')
   const [family,select] = useState('')
@@ -70,16 +82,16 @@ export default function StockPage() {
   }
   async function login(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setLoading(true); setMessage('')
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({ email:email.trim(), password })
     if (error) { setMessage('Não foi possível iniciar sessão. Confirme os dados.'); setLoading(false); return }
-    setPassword(''); await load()
+    setPassword('')
   }
   async function update(product: Product, stock: number) {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session) { setMessage('Sessão expirada. Inicie sessão novamente.'); setSignedIn(false); return }
     setBusy(product.id); setMessage('')
     try {
-      const response = await fetch('/api/admin/stock', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ id: product.id, stock, previousStock: product.stock }) })
+      const response = await fetch('/api/admin/stock/', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ id: product.id, stock, previousStock: product.stock }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
       setProducts(current => current.map(p => p.id === product.id ? result.data : p))
@@ -92,9 +104,9 @@ export default function StockPage() {
     <h1 className="mt-4 font-serif text-4xl text-redvelvet-900">Gestão da loja</h1>
     <p className="mt-2 text-redvelvet-700">RedVelvet · Lisboa</p>
     {message && <p role="status" className="mt-4 rounded bg-white p-4 text-redvelvet-800">{message}</p>}
-    {!signedIn && !loading && <form onSubmit={login} className="mt-8 max-w-md space-y-4 rounded-lg bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Entrar</h2><label className="block">Email<input className="mt-1 w-full rounded border p-2" type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="block">Palavra-passe<input className="mt-1 w-full rounded border p-2" type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button className="rounded bg-redvelvet-700 px-4 py-2 text-white">Entrar</button></form>}
+    {!signedIn && !loading && <form onSubmit={login} className="mt-8 max-w-md space-y-4 rounded-lg bg-white p-6 shadow-sm"><h2 className="text-xl font-semibold">Entrar na gestão</h2><p className="text-sm text-stone-600">Já confirmou o email? Use o endereço e a palavra-passe que escolheu no registo.</p><label className="block">Email<input className="mt-1 w-full rounded border p-2" type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label className="block">Palavra-passe<input className="mt-1 w-full rounded border p-2" type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button className="rounded bg-redvelvet-700 px-4 py-2 text-white">Entrar</button></form>}
     {loading && <p className="mt-6">A carregar…</p>}
-    {signedIn && !hasAccess && !loading && <button onClick={async () => { await supabase.auth.signOut(); setSignedIn(false); setProducts([]); setMessage('') }} className="mt-4 rounded border bg-white px-4 py-2">Sair</button>}
+    {signedIn && !hasAccess && !loading && <button onClick={async () => { await supabase.auth.signOut(); setSignedIn(false); setProducts([]); setMessage('') }} className="mt-4 rounded border bg-white px-4 py-2">Sair e usar outra conta</button>}
     {signedIn && hasAccess && <>
       <nav className="my-6 flex flex-wrap gap-2 border-b border-stone-200 pb-4">
         {['Catálogo','Encomendas','Importar stock'].map(t=><button key={t} aria-pressed={section===t} onClick={()=>tab(t)} className={'rounded-full px-4 py-2 text-sm '+(section===t?'bg-[#681932] text-white':'bg-white')}>{t}</button>)}
